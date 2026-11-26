@@ -4,7 +4,6 @@ import asyncHandler from "../utils/asyncHandler.js";
 import authMiddleware from "../middlewares/auth.middleware.js";
 import { forgotPasswordLimiter, loginLimiter, verifyLimiter } from "../middlewares/rateLimiter.middleware.js";
 
-
 const router = Router();
 
 router.post("/register",asyncHandler(register));

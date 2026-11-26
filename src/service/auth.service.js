@@ -4,65 +4,15 @@ import AppError from "../utils/AppError.js";
 import { comparePassword, hashPassword } from "../utils/hashing.js";
 import sendEmail from "../utils/sendEmail.js";
 import PasswordReset from "../models/passwordReset.model.js";
-import requireFields from "../utils/requireFields.js";
-
-
-
-const checkPasswordLength = (password, field = "password") => {
-  if (password.length < 6) {
-    throw new AppError("Validation failed", 400, {
-      [field]: "Password must be at least 6 characters",
-    });
-  }
-};
-
-// register validation
-
-// const registerValidation = ({ name, email, password }) => {
-//   const errors = {};
-//   if (!name) {
-//     errors.name = "Name is required";
-//   }
-//   if (!email) {
-//     errors.email = "Email is required";
-//   }
-//   if (!password) {
-//     errors.password = "Password is required";
-//   } else if (password.length < 6) {
-//     errors.password = "Password must be at least 6 characters";
-//   }
-
-//   if (Object.keys(errors).length > 0) {
-//     throw new AppError("Validation failed", 400, errors);
-//   }
-// };
-
-// login validation
-
-// const loginValidation = ({ email, password }) => {
-//   const errors = {};
-
-//   if (!email) {
-//     errors.email = "Email is required";
-//   }
-//   if (!password) {
-//     errors.password = "Password is required";
-//   }
-
-//   if (Object.keys(errors).length > 0) {
-//     throw new AppError("Validation failed", 400, errors);
-//   }
-// };
-
-// register user
+import requireFields from "../utils/validation/requireFields.js";
+import { getPasswordResetTemplate } from "./email.service.js";
+import { checkPasswordLength } from "../utils/validation/checkPasswordLengt.js";
+import normalizeEmail from "../utils/normalizeEmail.js";
 
 const registerUser = async ({ name, email, password }) => {
-  // registerValidation({ name, email, password });
-
   requireFields({ name, email, password });
   checkPasswordLength(password);
-
-  const normalizedEmail = email.trim().toLowerCase();
+  const normalizedEmail = normalizeEmail(email);
 
   const existingUser = await User.findOne({ email: normalizedEmail });
 
@@ -83,16 +33,11 @@ const registerUser = async ({ name, email, password }) => {
 };
 
 // login user
-
 const loginUser = async ({ email, password }) => {
-  // loginValidation({
-  //   email,
-  //   password,
-  // });
-
   requireFields({ email, password });
+
   const existingUser = await User.findOne({
-    email: email.trim().toLowerCase(),
+    email: normalizeEmail(email),
   }).select("+password");
 
   if (!existingUser || !existingUser.password) {
@@ -110,7 +55,6 @@ const loginUser = async ({ email, password }) => {
 };
 
 // auth user
-
 const getUserResponse = (user) => {
   const userData = user.toObject();
   const { password, ...safeUser } = userData;
@@ -118,13 +62,16 @@ const getUserResponse = (user) => {
 };
 
 // update user
-
 const ALLOWED_FIELDS = ["name", "profileImage"];
 
 const updatedUser = async (id, updateData) => {
   const data = {};
   for (const key of ALLOWED_FIELDS) {
     if (updateData[key] !== undefined) data[key] = updateData[key];
+  }
+
+  if (Object.keys(data).length === 0) {
+    throw new AppError("No valid fields provided", 400);
   }
 
   const user = await User.findByIdAndUpdate(
@@ -143,19 +90,15 @@ const updatedUser = async (id, updateData) => {
 // send code
 const hashCode = (code) =>
   crypto.createHash("sha256").update(code).digest("hex");
-
 const TEN_MIN = 10 * 60 * 1000;
-const normalize = (email) =>
-  String(email || "")
-    .trim()
-    .toLowerCase();
 
 const sendResetCode = async (rawEmail) => {
-  const email = normalize(rawEmail);
+  const email = normalizeEmail(rawEmail);
+
   requireFields({ email });
 
   const user = await User.findOne({ email });
-  if (!user) return;
+  if (!user) throw new AppError("User not found", 404);
 
   const code = crypto.randomInt(100000, 1000000).toString();
 
@@ -172,20 +115,24 @@ const sendResetCode = async (rawEmail) => {
     { upsert: true },
   );
 
+  // Load HTML template
+  const html = await getPasswordResetTemplate({
+    name: user.name,
+    code,
+  });
+
+  // Send email
   await sendEmail({
     to: email,
-    subject: "Your password reset code",
-    html: `<p>Hi ${user.name},</p>
-           <p>Your password reset code is:</p>
-           <h2 style="letter-spacing:4px">${code}</h2>
-           <p>This code expires in 10 minutes.</p>`,
+    subject: "Reset Your Password",
+    html,
   });
 };
 
 // verify code
 
 const verifyResetCode = async ({ email: rawEmail, code }) => {
-  const email = normalize(rawEmail);
+  const email = normalizeEmail(rawEmail);
   requireFields({ email, code });
   const record = await PasswordReset.findOne({ email });
 
@@ -211,8 +158,10 @@ const verifyResetCode = async ({ email: rawEmail, code }) => {
 
 // reset password
 const resetPassword = async ({ email: rawEmail, resetToken, newPassword }) => {
-  const email = normalize(rawEmail);
+  const email = normalizeEmail(rawEmail);
+
   requireFields({ email, resetToken, newPassword });
+
   checkPasswordLength(newPassword, "newPassword");
 
   const record = await PasswordReset.findOne({ email });
@@ -230,7 +179,7 @@ const resetPassword = async ({ email: rawEmail, resetToken, newPassword }) => {
   if (!user) throw new AppError("User not found", 404);
 
   user.password = await hashPassword(newPassword);
-  await user.save({ validateBeforeSave: false });
+  await user.save();
   await PasswordReset.deleteOne({ email });
 };
 

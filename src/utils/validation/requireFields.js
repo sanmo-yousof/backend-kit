@@ -1,4 +1,4 @@
-import AppError from "./AppError.js";
+import AppError from "../AppError.js";
 
 const toLabel = (field) => {
   const text = field.replace(/([A-Z])/g, " $1").toLowerCase();

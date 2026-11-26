@@ -1,6 +1,7 @@
 // middlewares/rateLimiter.middleware.js
 import rateLimit from "express-rate-limit";
 import env from "../config/env.js";
+import AppError from "../utils/AppError.js";
 
 const isProduction = env.nodeEnv === "production";
 
@@ -10,10 +11,7 @@ const createLimiter = ({ windowMs, max }) =>
      max: isProduction ? max : 1000,
     standardHeaders: true,
     legacyHeaders: false,
-    message: {
-      success: false,
-      message: "Too many requests. Please try again later.",
-    },
+    handler: (req, res, next) => { next( new AppError( "Too many requests. Please try again later.", 429 ) ); },
   });
 
 // login: 15 min e 10 bar
