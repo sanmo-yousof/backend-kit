@@ -19,7 +19,6 @@ const registerUser = async ({ name, email, password }) => {
   if (existingUser) {
     throw new AppError("User already exists", 409);
   }
-
   const hashedPassword = await hashPassword(password);
 
   const user = await User.create({
@@ -130,7 +129,6 @@ const sendResetCode = async (rawEmail) => {
 };
 
 // verify code
-
 const verifyResetCode = async ({ email: rawEmail, code }) => {
   const email = normalizeEmail(rawEmail);
   requireFields({ email, code });

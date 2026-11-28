@@ -11,6 +11,8 @@ import { clearAuthCookie, generateTokenAndSetCookie } from "../utils/token.js";
 import { successResponse } from "../utils/response.js";
 import AppError from "../utils/AppError.js";
 
+
+// register 
 const register = async (req, res) => {
   const { name, email, password } = req.body;
 
@@ -28,6 +30,8 @@ const register = async (req, res) => {
   });
 };
 
+
+// login
 const login = async (req, res) => {
   const { email, password,rememberMe } = req.body;
 
@@ -44,6 +48,8 @@ const login = async (req, res) => {
   });
 };
 
+
+// logout 
 const logout = async (req, res) => {
   clearAuthCookie(res);
   return successResponse(res, {
@@ -52,6 +58,8 @@ const logout = async (req, res) => {
   });
 };
 
+
+//profile
 const profile = async (req, res) => {
   return successResponse(res, {
     statusCode: 200,
@@ -60,6 +68,8 @@ const profile = async (req, res) => {
   });
 };
 
+
+// profile update 
 const updateProfile = async (req,res) => {
   const { id } = req.params;
   const authUser = req.user;
@@ -86,6 +96,8 @@ const forgotPassword = async (req, res) => {
   });
 };
 
+
+// otp verify 
 const verifyCode = async (req, res) => {
   const { email, code } = req.body;
   const resetToken = await verifyResetCode({ email, code });
@@ -96,6 +108,7 @@ const verifyCode = async (req, res) => {
   });
 };
 
+// set new password 
 const resetPasswordController = async (req, res) => {
   const { email, resetToken, newPassword } = req.body;
   await resetPassword({ email, resetToken, newPassword });
