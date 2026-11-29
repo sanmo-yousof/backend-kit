@@ -6,6 +6,9 @@ import  healthCheck  from "./routes/health.routes.js";
 import  indexCheck  from "./routes/index.routes.js";
 import authRoutes from "./routes/auth.routes.js";
 import errorMiddleware from "./middlewares/error.middleware.js";
+import env from "./config/env.js";
+import "./config/passport.js";
+import passport from "./config/passport.js";
 
 
 const app = express();
@@ -13,10 +16,13 @@ const app = express();
 
 app.use(
   cors({
-    origin: "http://localhost:3000",
+    origin: env.frontendURL,
     credentials: true,
   }),
 );
+
+app.use(passport.initialize())
+
 app.use(express.json());
 app.use(cookieParser());
 app.use(express.urlencoded({extended:true}));

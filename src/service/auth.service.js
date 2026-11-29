@@ -9,6 +9,36 @@ import { getPasswordResetTemplate } from "./email.service.js";
 import { checkPasswordLength } from "../utils/validation/checkPasswordLengt.js";
 import normalizeEmail from "../utils/normalizeEmail.js";
 
+
+// Google Auth
+const googleAuthService = async ({ email, name, profileImage }) => {
+  const normalizedEmail = normalizeEmail(email);
+
+  const existingUser = await User.findOne({
+    email: normalizedEmail,
+  });
+
+  if (existingUser) {
+    if (existingUser.provider !== "google") {
+      throw new AppError("User already exists", 409);
+    }
+
+    return existingUser;
+  }
+  const user = await User.create({
+    name: name || normalizedEmail.split("@")[0],
+    email: normalizedEmail,
+    provider: "google",
+    profileImage: profileImage || null,
+    isVerified: true,
+    role: "user",
+  });
+
+  return user;
+};
+
+
+// email password
 const registerUser = async ({ name, email, password }) => {
   requireFields({ name, email, password });
   checkPasswordLength(password);
@@ -182,6 +212,7 @@ const resetPassword = async ({ email: rawEmail, resetToken, newPassword }) => {
 };
 
 export {
+  googleAuthService,
   registerUser,
   getUserResponse,
   loginUser,

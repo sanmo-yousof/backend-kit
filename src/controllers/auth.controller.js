@@ -10,9 +10,18 @@ import {
 import { clearAuthCookie, generateTokenAndSetCookie } from "../utils/token.js";
 import { successResponse } from "../utils/response.js";
 import AppError from "../utils/AppError.js";
+import env from "../config/env.js";
 
 
-// register 
+// google service 
+const googleAuth = (req,res) => {
+  const user = req.user;
+  generateTokenAndSetCookie(user,res);
+   return res.redirect(`${env.frontendURL}/auth/success`);
+};
+
+
+// register email password
 const register = async (req, res) => {
   const { name, email, password } = req.body;
 
@@ -118,4 +127,4 @@ const resetPasswordController = async (req, res) => {
   });
 };
 
-export { register, login, logout, profile,forgotPassword,verifyCode,resetPasswordController,updateProfile };
+export {googleAuth, register, login, logout, profile,forgotPassword,verifyCode,resetPasswordController,updateProfile };

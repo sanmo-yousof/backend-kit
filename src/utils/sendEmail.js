@@ -3,18 +3,18 @@ import nodemailer from "nodemailer";
 import env from "../config/env.js";
 
 const transporter = nodemailer.createTransport({
-  host: env.smtpHost,
-  port: env.smtpPort,
-  secure: env.smtpPort === 465,
+  host: env.smtp.smtpHost,
+  port: env.smtp.smtpPort,
+  secure: env.smtp.smtpPort === 465,
   auth: {
-    user: env.smtpUser,
-    pass: env.smtpPass,
+    user: env.smtp.smtpUser,
+    pass: env.smtp.smtpPass,
   },
 });
 
 const sendEmail = async ({ to, subject, html }) => {
   return transporter.sendMail({
-    from: env.mailFrom,
+    from: env.smtp.mailFrom,
     to,
     subject,
     html,

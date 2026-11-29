@@ -1,12 +1,32 @@
 import { Router } from "express";
-import { forgotPassword, login, logout, profile, register, resetPasswordController, updateProfile, verifyCode } from "../controllers/auth.controller.js";
+import { forgotPassword, googleAuth, login, logout, profile, register, resetPasswordController, updateProfile, verifyCode } from "../controllers/auth.controller.js";
 import asyncHandler from "../utils/asyncHandler.js";
 import authMiddleware from "../middlewares/auth.middleware.js";
 
 import limiter from "../middlewares/rateLimiter.middleware.js";
+import passport from "passport";
+import env from "../config/env.js";
 
 
 const router = Router();
+
+
+const googleLogin = passport.authenticate("google", {
+        scope: ["email", "profile"],
+        prompt:"select_account",
+        session: false,
+});
+
+const googleCallback = [
+    passport.authenticate("google", {
+        session:false,
+        failureRedirect:`${env.frontendURL}/login?error=google`
+    }),
+    googleAuth,
+];
+
+router.get(["/google", "/auth/google"], googleLogin);
+router.get(["/google/callback", "/auth/google/callback"], googleCallback);
 
 router.post("/register",limiter(15,10),asyncHandler(register));
 router.post("/login",limiter(15,10), asyncHandler(login));
