@@ -17,6 +17,7 @@ const env = {
     smtpUser: process.env.SMTP_USER,
     smtpPass: process.env.SMTP_PASS,
     mailFrom: process.env.MAIL_FROM,
+    codeExpiredIn:Number(process.env.CODE_EXPIRED_IN) || 10,
   },
 
   googleServices:{

@@ -5,15 +5,18 @@ import { comparePassword, hashPassword } from "../utils/hashing.js";
 import sendEmail from "../utils/sendEmail.js";
 import PasswordReset from "../models/passwordReset.model.js";
 import requireFields from "../utils/validation/requireFields.js";
-import { getPasswordResetTemplate } from "./email.service.js";
+import {
+  getPasswordResetTemplate,
+  getVerifyEmailTemplate,
+} from "./email.service.js";
 import { checkPasswordLength } from "../utils/validation/checkPasswordLengt.js";
 import normalizeEmail from "../utils/normalizeEmail.js";
-
+import EmailVerify from "../models/emailVerify.model.js";
+import env from "../config/env.js";
 
 // Google Auth
 const googleAuthService = async ({ email, name, profileImage }) => {
   const normalizedEmail = normalizeEmail(email);
-
   const existingUser = await User.findOne({
     email: normalizedEmail,
   });
@@ -36,7 +39,6 @@ const googleAuthService = async ({ email, name, profileImage }) => {
 
   return user;
 };
-
 
 // email password
 const registerUser = async ({ name, email, password }) => {
@@ -119,7 +121,6 @@ const updatedUser = async (id, updateData) => {
 // send code
 const hashCode = (code) =>
   crypto.createHash("sha256").update(code).digest("hex");
-const TEN_MIN = 10 * 60 * 1000;
 
 const sendResetCode = async (rawEmail) => {
   const email = normalizeEmail(rawEmail);
@@ -127,7 +128,10 @@ const sendResetCode = async (rawEmail) => {
   requireFields({ email });
 
   const user = await User.findOne({ email });
-  if (!user) throw new AppError("User not found", 404);
+
+  if (!user || user.provider !== "local") {
+    throw new AppError("Invalid credentials", 400);
+  }
 
   const code = crypto.randomInt(100000, 1000000).toString();
 
@@ -137,7 +141,7 @@ const sendResetCode = async (rawEmail) => {
       $set: {
         codeHash: hashCode(code),
         attempts: 0,
-        expiresAt: new Date(Date.now() + TEN_MIN),
+        expiresAt: new Date(Date.now() + env.smtp.codeExpiredIn * 60 * 1000),
       },
       $unset: { resetTokenHash: "" },
     },
@@ -148,6 +152,7 @@ const sendResetCode = async (rawEmail) => {
   const html = await getPasswordResetTemplate({
     name: user.name,
     code,
+    expired: env.smtp.codeExpiredIn,
   });
 
   // Send email
@@ -178,7 +183,7 @@ const verifyResetCode = async ({ email: rawEmail, code }) => {
   const resetToken = crypto.randomBytes(32).toString("hex");
   record.codeHash = undefined;
   record.resetTokenHash = hashCode(resetToken);
-  record.expiresAt = new Date(Date.now() + TEN_MIN);
+  record.expiresAt = new Date(Date.now() + env.smtp.codeExpiredIn * 60 * 1000);
   await record.save();
 
   return resetToken;
@@ -211,7 +216,73 @@ const resetPassword = async ({ email: rawEmail, resetToken, newPassword }) => {
   await PasswordReset.deleteOne({ email });
 };
 
+// send email verificaton
+const sendEmailVerificationService = async (user) => {
+  if (user.isVerified) {
+    throw new AppError("Email is already verified", 400);
+  }
+
+  const code = crypto.randomInt(100000, 1000000).toString();
+  await EmailVerify.findOneAndUpdate(
+    { email: user.email },
+    {
+      $set: {
+        codeHash: hashCode(code),
+        attempts: 0,
+        expiresAt: new Date(Date.now() + env.smtp.codeExpiredIn * 60 * 1000),
+      },
+    },
+    { upsert: true },
+  );
+
+  // Load HTML template
+  const html = await getVerifyEmailTemplate({
+    name: user.name,
+    code,
+    expired: env.smtp.codeExpiredIn,
+  });
+
+  // Send email
+  await sendEmail({
+    to: user.email,
+    subject: "Verify Your Email",
+    html,
+  });
+};
+
+// verify email code
+const verifyEmailCode = async ({ email, code }) => {
+  requireFields({ code });
+  const record = await EmailVerify.findOne({ email });
+
+  if (!record || !record.codeHash || record.expiresAt < Date.now()) {
+    throw new AppError("Invalid or expired code", 400);
+  }
+  if (record.attempts >= 5) {
+    throw new AppError("Too many attempts. Request a new code", 429);
+  }
+  if (record.codeHash !== hashCode(String(code))) {
+    await EmailVerify.updateOne({ email }, { $inc: { attempts: 1 } });
+    throw new AppError("Invalid or expired code", 400);
+  }
+
+  const user = await User.findOneAndUpdate(
+    { email },
+    { $set: { isVerified: true } },
+    { new: true },
+  );
+  if (!user) {
+    throw new AppError("User not found", 404);
+  }
+
+  await EmailVerify.deleteOne({ email });
+
+  return user;
+};
+
 export {
+  sendEmailVerificationService,
+  verifyEmailCode,
   googleAuthService,
   registerUser,
   getUserResponse,
