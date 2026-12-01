@@ -6,6 +6,7 @@
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "dev": "nodemon src/server.js",
+    "create-admin": "node src/scripts/create-admin.js",
     "start": "node src/server.js"
   },
   "keywords": [],
@@ -23,7 +24,8 @@
     "mongoose": "^9.10.2",
     "nodemailer": "^10.0.13",
     "passport": "^0.7.0",
-    "passport-google-oauth20": "^2.0.0"
+    "passport-google-oauth20": "^2.0.0",
+    "socket.io": "^4.8.4"
   },
   "devDependencies": {
     "nodemon": "^3.1.14"

@@ -14,6 +14,8 @@ import normalizeEmail from "../utils/normalizeEmail.js";
 import EmailVerify from "../models/emailVerify.model.js";
 import env from "../config/env.js";
 
+import { createNotificationService } from "./notification.service.js";
+
 // Google Auth
 const googleAuthService = async ({ email, name, profileImage }) => {
   const normalizedEmail = normalizeEmail(email);
@@ -37,6 +39,12 @@ const googleAuthService = async ({ email, name, profileImage }) => {
     role: "user",
   });
 
+  await createNotificationService({
+    title:"New user registered",
+    message:`A new user has registered with email: ${normalizedEmail}`,
+    type:"sign-up"
+  })
+
   return user;
 };
 
@@ -58,7 +66,14 @@ const registerUser = async ({ name, email, password }) => {
     email: normalizedEmail,
     password: hashedPassword,
     provider: "local",
+    role:"user",
   });
+
+  await createNotificationService({
+    title:"New user registered",
+    message:`A new user has registered with email: ${normalizedEmail}`,
+    type:"sign-up"
+  })
 
   return user;
 };
